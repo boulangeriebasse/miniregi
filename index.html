@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>簡易レジアプリ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- アイコンライブラリ (Lucide) -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    /* セーフエリア対応とカスタムアニメーション */
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUp { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    @keyframes zoomIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    
+    .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+    .animate-slide-up { animation: slideUp 0.2s ease-out forwards; }
+    .animate-zoom-in { animation: zoomIn 0.2s ease-out forwards; }
+    
+    .d-none { display: none !important; }
+
+    /* input type="number" のスピンボタンを非表示にする */
+    input::-webkit-outer-spin-button,
+    input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="bg-gray-200">
+
+  <!-- アプリコンテナ -->
+  <div class="flex flex-col h-screen bg-gray-50 font-sans text-gray-800 max-w-md mx-auto relative shadow-2xl overflow-hidden">
+    
+    <!-- メインコンテンツエリア -->
+    <div class="flex-1 overflow-hidden flex flex-col relative">
+      
+      <!-- === レジタブ === -->
+      <div id="view-register" class="flex flex-col h-full animate-fade-in">
+        <!-- ヘッダー: 合計金額 -->
+        <div class="bg-white px-5 py-4 shadow-sm z-10 flex justify-between items-end border-b border-gray-100">
+          <div class="pb-1">
+            <div class="text-gray-400 text-xs font-bold tracking-wider mb-1">TOTAL</div>
+            <div id="cart-total-items" class="text-gray-600 text-sm font-medium">0 点</div>
+          </div>
+          <div class="text-4xl font-black tracking-tight text-gray-900">
+            <span class="text-2xl mr-1 text-gray-500">¥</span><span id="cart-total-amount">0</span>
+          </div>
+        </div>
+
+        <!-- カート明細 -->
+        <div class="flex-1 overflow-y-auto p-4 space-y-3 bg-gray-50 pb-40">
+          
+          <!-- カートが空の時 -->
+          <div id="cart-empty" class="h-full flex flex-col items-center justify-center text-gray-400 space-y-3 opacity-60">
+            <i data-lucide="shopping-cart" class="w-12 h-12"></i>
+            <p class="font-medium">商品をタップして追加してください</p>
+          </div>
+
+          <!-- カートリスト表示領域 -->
+          <div id="cart-list"></div>
+        </div>
+
+        <!-- パネル入力エリア (絶対配置で下部に固定) -->
+        <div class="absolute bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4 space-y-4 shadow-[0_-10px_20px_-10px_rgba(0,0,0,0.05)] rounded-t-3xl z-20">
+          <div class="grid grid-cols-2 gap-3">
+            <button onclick="addToCart(400)" class="group bg-gradient-to-b from-blue-50 to-blue-100 active:from-blue-100 active:to-blue-200 border border-blue-200 text-blue-800 py-4 sm:py-6 rounded-2xl shadow-sm transition-all flex flex-col items-center justify-center gap-1 active:scale-95">
+              <span class="text-xs font-bold text-blue-500 opacity-80 uppercase tracking-widest hidden sm:block">Preset</span>
+              <span class="font-black text-2xl">¥400</span>
+            </button>
+            <button onclick="addToCart(880)" class="group bg-gradient-to-b from-indigo-50 to-indigo-100 active:from-indigo-100 active:to-indigo-200 border border-indigo-200 text-indigo-800 py-4 sm:py-6 rounded-2xl shadow-sm transition-all flex flex-col items-center justify-center gap-1 active:scale-95">
+              <span class="text-xs font-bold text-indigo-500 opacity-80 uppercase tracking-widest hidden sm:block">Preset</span>
+              <span class="font-black text-2xl">¥880</span>
+            </button>
+          </div>
+          
+          <form onsubmit="handleAddCustom(event)" class="flex gap-2">
+            <div class="relative flex-1">
+              <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-bold">¥</span>
+              <input 
+                type="number" id="custom-price-input" inputmode="numeric" oninput="handleCustomInput()"
+                placeholder="任意の金額"
+                class="w-full pl-9 pr-4 py-3 bg-gray-100 border border-transparent rounded-xl focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all outline-none font-bold text-lg"
+              />
+            </div>
+            <button type="submit" id="btn-add-custom" disabled class="bg-gray-800 disabled:bg-gray-300 text-white px-6 font-bold rounded-xl active:bg-gray-700 transition-all disabled:transform-none active:scale-95 flex items-center gap-1">
+              <i data-lucide="plus" class="w-4.5 h-4.5"></i> 追加
+            </button>
+          </form>
+
+          <div class="pt-2">
+            <button id="btn-go-checkout" onclick="openCheckout()" disabled class="w-full bg-black disabled:bg-gray-300 text-white font-bold text-lg py-4 rounded-2xl shadow-lg active:scale-[0.98] transition-all flex justify-center items-center gap-2">
+              <i data-lucide="shopping-cart" class="w-5 h-5"></i> お会計へ進む
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- === 売上タブ === -->
+      <div id="view-sales" class="flex flex-col h-full bg-gray-50 animate-fade-in d-none">
+        <div class="bg-white px-5 py-4 shadow-sm z-10 border-b border-gray-100 flex items-center gap-2">
+          <i data-lucide="bar-chart-3" class="w-5 h-5 text-gray-500"></i>
+          <h2 class="font-bold text-lg text-gray-800">売上ダッシュボード</h2>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 space-y-6">
+          <!-- 売上サマリー -->
+          <div class="bg-gradient-to-br from-gray-800 to-gray-900 rounded-3xl p-6 text-white shadow-lg">
+            <div class="text-gray-300 text-sm font-medium mb-1 flex items-center gap-2">
+              <i data-lucide="store" class="w-4 h-4"></i> 累計売上金額
+            </div>
+            <div class="text-4xl font-black mb-4">
+              <span class="text-2xl mr-1 font-normal opacity-80">¥</span><span id="sales-total-amount">0</span>
+            </div>
+            <div class="flex gap-4 border-t border-gray-700 pt-4">
+              <div>
+                <div class="text-gray-400 text-xs">取引回数</div>
+                <div class="font-bold text-lg"><span id="sales-total-count">0</span> <span class="text-sm font-normal">回</span></div>
+              </div>
+              <div>
+                <div class="text-gray-400 text-xs">販売点数</div>
+                <div class="font-bold text-lg"><span id="sales-total-items">0</span> <span class="text-sm font-normal">点</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 売上履歴 -->
+          <div class="space-y-3">
+            <div class="flex justify-between items-center">
+              <h3 class="font-bold text-gray-700 flex items-center gap-2">
+                <i data-lucide="receipt" class="w-4 h-4"></i> 取引履歴
+              </h3>
+              <button id="btn-show-clear" onclick="showClearConfirm()" class="d-none text-xs font-bold text-red-500 bg-red-50 px-3 py-1.5 rounded-lg active:bg-red-100 transition-colors">
+                データをリセット
+              </button>
+            </div>
+
+            <div id="sales-empty" class="bg-white p-8 rounded-2xl border border-gray-100 text-center text-gray-400">
+              売上データはまだありません
+            </div>
+            
+            <div id="sales-list" class="space-y-3"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ボトムナビゲーション -->
+    <div id="bottom-nav" class="bg-white border-t border-gray-200 flex pb-safe z-30">
+      <button id="nav-register" onclick="switchTab('register')" class="flex-1 py-4 flex flex-col items-center gap-1 transition-colors text-blue-600">
+        <i data-lucide="calculator" class="w-6 h-6"></i>
+        <span class="text-[10px] font-bold">レジ</span>
+      </button>
+      <button id="nav-sales" onclick="switchTab('sales')" class="flex-1 py-4 flex flex-col items-center gap-1 transition-colors text-gray-400 hover:text-gray-600">
+        <i data-lucide="bar-chart-3" class="w-6 h-6"></i>
+        <span class="text-[10px] font-bold">売上</span>
+      </button>
+    </div>
+
+    <!-- === 会計画面 (オーバーレイ) === -->
+    <div id="view-checkout" class="absolute inset-0 bg-gray-50 z-40 flex flex-col d-none">
+      <div class="bg-white p-4 shadow-sm z-10 flex items-center relative">
+        <button onclick="closeCheckout()" class="absolute left-4 p-2 -ml-2 text-gray-500 active:bg-gray-100 rounded-full transition-colors">
+          <i data-lucide="chevron-left" class="w-7 h-7"></i>
+        </button>
+        <div class="flex-1 text-center font-bold text-lg">お会計</div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+        <div class="bg-white p-6 rounded-3xl shadow-sm border border-gray-100 text-center">
+          <div class="text-gray-500 text-sm font-medium mb-2">お支払い合計 (<span id="checkout-total-items">0</span>点)</div>
+          <div class="text-4xl sm:text-5xl font-black tracking-tight">
+            <span class="text-2xl mr-1">¥</span><span id="checkout-total-amount">0</span>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <label class="block text-gray-600 font-medium text-sm ml-1 flex items-center gap-1">
+            <i data-lucide="calculator" class="w-4 h-4"></i> お預かり金額
+          </label>
+          <div class="relative">
+            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-xl font-bold">¥</span>
+            <input 
+              type="number" id="checkout-tendered-input" inputmode="numeric" oninput="handleTenderInput()"
+              placeholder="金額を入力"
+              class="w-full pl-10 pr-4 py-4 text-2xl font-bold bg-white border-2 border-gray-200 rounded-2xl focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition-all outline-none"
+            />
+          </div>
+          
+          <div class="grid grid-cols-4 gap-2 mt-2">
+            <button onclick="tenderShortcut('exact')" class="bg-white border border-gray-200 py-3 rounded-xl text-sm font-bold text-gray-600 active:bg-gray-100 shadow-sm transition-colors">ちょうど</button>
+            <button onclick="tenderShortcut(1000)" class="bg-white border border-gray-200 py-3 rounded-xl text-sm font-bold text-gray-600 active:bg-gray-100 shadow-sm transition-colors">¥1,000</button>
+            <button onclick="tenderShortcut(5000)" class="bg-white border border-gray-200 py-3 rounded-xl text-sm font-bold text-gray-600 active:bg-gray-100 shadow-sm transition-colors">¥5,000</button>
+            <button onclick="tenderShortcut(10000)" class="bg-white border border-gray-200 py-3 rounded-xl text-sm font-bold text-gray-600 active:bg-gray-100 shadow-sm transition-colors">¥10,000</button>
+          </div>
+
+          <!-- お釣り・エラー表示 -->
+          <div id="checkout-change-area" class="bg-green-50 text-green-800 p-5 rounded-2xl border border-green-200 mt-6 flex justify-between items-end animate-slide-up d-none">
+            <div class="font-bold text-green-700">お釣り</div>
+            <div class="text-4xl font-black">
+              <span class="text-xl mr-1">¥</span><span id="checkout-change-amount">0</span>
+            </div>
+          </div>
+          <div id="checkout-error" class="text-red-500 text-sm font-bold mt-2 ml-1 animate-fade-in d-none">
+            ※ 預かり金額が不足しています
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 bg-white border-t border-gray-200 pb-safe sm:pb-4">
+         <button id="btn-complete-checkout" onclick="completeCheckout()" disabled class="relative w-full overflow-hidden bg-blue-600 disabled:bg-gray-300 text-white font-bold text-xl py-5 rounded-2xl shadow-lg active:bg-blue-700 transition-all flex justify-center items-center gap-2">
+           <span>会計を完了する</span>
+         </button>
+      </div>
+    </div>
+
+    <!-- === 削除確認モーダル === -->
+    <div id="modal-clear" class="absolute inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm d-none animate-fade-in">
+      <div class="bg-white rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-2xl animate-zoom-in">
+        <div class="flex items-center gap-3 text-red-600">
+          <i data-lucide="alert-triangle" class="w-7 h-7"></i>
+          <h3 class="font-bold text-xl">売上データのリセット</h3>
+        </div>
+        <p class="text-gray-600 text-sm leading-relaxed">
+          この操作は取り消せません。これまでの売上金額や履歴がすべて削除されます。本当にリセットしますか？
+        </p>
+        <div class="flex gap-3 pt-4">
+          <button onclick="hideClearConfirm()" class="flex-1 py-3.5 bg-gray-100 text-gray-700 font-bold rounded-xl active:bg-gray-200 transition-colors">
+            キャンセル
+          </button>
+          <button onclick="clearSales()" class="flex-1 py-3.5 bg-red-600 text-white font-bold rounded-xl active:bg-red-700 transition-colors shadow-lg shadow-red-200">
+            削除する
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // --- 状態 (State) ---
+    let cart = [];
+    let salesData = [];
+    let isCheckout = false;
+
+    // --- 要素 (Elements) ---
+    const els = {
+      viewRegister: document.getElementById('view-register'),
+      viewSales: document.getElementById('view-sales'),
+      viewCheckout: document.getElementById('view-checkout'),
+      bottomNav: document.getElementById('bottom-nav'),
+      
+      navRegister: document.getElementById('nav-register'),
+      navSales: document.getElementById('nav-sales'),
+      
+      cartTotalItems: document.getElementById('cart-total-items'),
+      cartTotalAmount: document.getElementById('cart-total-amount'),
+      cartEmpty: document.getElementById('cart-empty'),
+      cartList: document.getElementById('cart-list'),
+      
+      customPriceInput: document.getElementById('custom-price-input'),
+      btnAddCustom: document.getElementById('btn-add-custom'),
+      btnGoCheckout: document.getElementById('btn-go-checkout'),
+      
+      checkoutTotalItems: document.getElementById('checkout-total-items'),
+      checkoutTotalAmount: document.getElementById('checkout-total-amount'),
+      checkoutTenderedInput: document.getElementById('checkout-tendered-input'),
+      checkoutChangeArea: document.getElementById('checkout-change-area'),
+      checkoutChangeAmount: document.getElementById('checkout-change-amount'),
+      checkoutError: document.getElementById('checkout-error'),
+      btnCompleteCheckout: document.getElementById('btn-complete-checkout'),
+      
+      salesTotalAmount: document.getElementById('sales-total-amount'),
+      salesTotalCount: document.getElementById('sales-total-count'),
+      salesTotalItems: document.getElementById('sales-total-items'),
+      salesEmpty: document.getElementById('sales-empty'),
+      salesList: document.getElementById('sales-list'),
+      btnShowClear: document.getElementById('btn-show-clear'),
+      
+      modalClear: document.getElementById('modal-clear')
+    };
+
+    // --- 初期化 ---
+    function init() {
+      const savedSales = localStorage.getItem('simple_register_sales');
+      if (savedSales) {
+        try {
+          salesData = JSON.parse(savedSales);
+        } catch (e) { console.error('売上データの読み込み失敗', e); }
+      }
+      updateCartView();
+      lucide.createIcons();
+    }
+
+    // --- ユーティリティ ---
+    const generateId = () => crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2);
+    const formatCurrency = (num) => Number(num).toLocaleString();
+    const formatDate = (timestamp) => {
+      const d = new Date(timestamp);
+      return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+    };
+    const calcCartTotal = () => cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    const calcCartItems = () => cart.reduce((sum, item) => sum + item.quantity, 0);
+
+    // --- レジ機能 ---
+    function addToCart(price) {
+      const existingItem = cart.find(item => item.price === price);
+      if (existingItem) {
+        existingItem.quantity += 1;
+      } else {
+        cart.push({ id: generateId(), price, quantity: 1 });
+      }
+      updateCartView();
+    }
+
+    function handleCustomInput() {
+      const val = els.customPriceInput.value;
+      els.btnAddCustom.disabled = !val || parseInt(val, 10) <= 0;
+    }
+
+    function handleAddCustom(e) {
+      e.preventDefault();
+      const price = parseInt(els.customPriceInput.value, 10);
+      if (!isNaN(price) && price > 0) {
+        addToCart(price);
+        els.customPriceInput.value = '';
+        handleCustomInput();
+      }
+    }
+
+    function updateQuantity(id, delta) {
+      cart = cart.map(item => {
+        if (item.id === id) {
+          const newQ = item.quantity + delta;
+          return newQ > 0 ? { ...item, quantity: newQ } : item;
+        }
+        return item;
+      });
+      updateCartView();
+    }
+
+    function removeItem(id) {
+      cart = cart.filter(item => item.id !== id);
+      updateCartView();
+    }
+
+    function updateCartView() {
+      const totalAmount = calcCartTotal();
+      const totalItems = calcCartItems();
+      
+      els.cartTotalAmount.textContent = formatCurrency(totalAmount);
+      els.cartTotalItems.textContent = `${totalItems} 点`;
+      
+      els.btnGoCheckout.disabled = cart.length === 0;
+      
+      if (cart.length === 0) {
+        els.cartEmpty.classList.remove('d-none');
+        els.cartList.innerHTML = '';
+      } else {
+        els.cartEmpty.classList.add('d-none');
+        els.cartList.innerHTML = cart.map(item => `
+          <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between animate-slide-up mb-3">
+            <div class="font-bold text-xl text-gray-800">
+              <span class="text-sm font-medium text-gray-400 mr-1">¥</span>${formatCurrency(item.price)}
+            </div>
+            <div class="flex items-center gap-3">
+               <div class="flex items-center bg-gray-100 rounded-full p-1">
+                 <button onclick="updateQuantity('${item.id}', -1)" class="p-2 bg-white rounded-full shadow-sm text-gray-600 active:scale-95 transition-transform"><i data-lucide="minus" class="w-4 h-4"></i></button>
+                 <span class="w-10 text-center font-bold text-lg">${item.quantity}</span>
+                 <button onclick="updateQuantity('${item.id}', 1)" class="p-2 bg-white rounded-full shadow-sm text-gray-600 active:scale-95 transition-transform"><i data-lucide="plus" class="w-4 h-4"></i></button>
+               </div>
+               <button onclick="removeItem('${item.id}')" class="p-3 text-red-400 hover:text-red-600 bg-red-50 rounded-full transition-colors active:scale-95"><i data-lucide="trash-2" class="w-4.5 h-4.5"></i></button>
+            </div>
+          </div>
+        `).join('');
+        lucide.createIcons(); // 新しいDOMにアイコンを適用
+      }
+    }
+
+    // --- 会計機能 ---
+    function openCheckout() {
+      if (cart.length === 0) return;
+      isCheckout = true;
+      els.viewCheckout.classList.remove('d-none');
+      els.bottomNav.classList.add('d-none'); // ナビを隠す
+      
+      els.checkoutTotalAmount.textContent = formatCurrency(calcCartTotal());
+      els.checkoutTotalItems.textContent = calcCartItems();
+      
+      els.checkoutTenderedInput.value = '';
+      els.checkoutTenderedInput.focus(); // 開いたらすぐフォーカス
+      handleTenderInput();
+    }
+
+    function closeCheckout() {
+      isCheckout = false;
+      els.viewCheckout.classList.add('d-none');
+      els.bottomNav.classList.remove('d-none');
+    }
+
+    function tenderShortcut(amount) {
+      if (amount === 'exact') amount = calcCartTotal();
+      els.checkoutTenderedInput.value = amount;
+      handleTenderInput();
+    }
+
+    function handleTenderInput() {
+      const totalAmount = calcCartTotal();
+      const val = els.checkoutTenderedInput.value;
+      const tendered = parseInt(val, 10);
+      
+      if (val === '' || isNaN(tendered)) {
+        els.checkoutChangeArea.classList.add('d-none');
+        els.checkoutError.classList.add('d-none');
+        els.btnCompleteCheckout.disabled = true;
+        return;
+      }
+      
+      const change = tendered - totalAmount;
+      if (change >= 0) {
+        els.checkoutChangeArea.classList.remove('d-none');
+        els.checkoutError.classList.add('d-none');
+        els.checkoutChangeAmount.textContent = formatCurrency(change);
+        els.btnCompleteCheckout.disabled = false;
+      } else {
+        els.checkoutChangeArea.classList.add('d-none');
+        els.checkoutError.classList.remove('d-none');
+        els.btnCompleteCheckout.disabled = true;
+      }
+    }
+
+    function completeCheckout() {
+      els.btnCompleteCheckout.disabled = true;
+      els.btnCompleteCheckout.innerHTML = '<span class="flex items-center gap-2 animate-zoom-in"><i data-lucide="check-circle" class="w-6 h-6"></i> 会計完了！</span>';
+      lucide.createIcons();
+
+      // 売上保存
+      const newSale = {
+        id: generateId(),
+        timestamp: Date.now(),
+        totalAmount: calcCartTotal(),
+        totalItems: calcCartItems(),
+        items: JSON.parse(JSON.stringify(cart)) // ディープコピー
+      };
+      salesData.unshift(newSale);
+      localStorage.setItem('simple_register_sales', JSON.stringify(salesData));
+
+      setTimeout(() => {
+        cart = [];
+        updateCartView();
+        closeCheckout();
+        els.btnCompleteCheckout.innerHTML = '<span>会計を完了する</span>';
+      }, 1500);
+    }
+
+    // --- タブ切り替え ---
+    function switchTab(tab) {
+      if (tab === 'register') {
+        els.viewRegister.classList.remove('d-none');
+        els.viewSales.classList.add('d-none');
+        els.navRegister.classList.replace('text-gray-400', 'text-blue-600');
+        els.navSales.classList.replace('text-blue-600', 'text-gray-400');
+      } else {
+        els.viewRegister.classList.add('d-none');
+        els.viewSales.classList.remove('d-none');
+        els.navSales.classList.replace('text-gray-400', 'text-blue-600');
+        els.navRegister.classList.replace('text-blue-600', 'text-gray-400');
+        updateSalesView();
+      }
+    }
+
+    // --- 売上ダッシュボード ---
+    function updateSalesView() {
+      const totalAmount = salesData.reduce((sum, sale) => sum + sale.totalAmount, 0);
+      const totalItems = salesData.reduce((sum, sale) => sum + sale.totalItems, 0);
+      
+      els.salesTotalAmount.textContent = formatCurrency(totalAmount);
+      els.salesTotalCount.textContent = salesData.length;
+      els.salesTotalItems.textContent = totalItems;
+      
+      if (salesData.length > 0) {
+        els.btnShowClear.classList.remove('d-none');
+        els.salesEmpty.classList.add('d-none');
+        els.salesList.innerHTML = salesData.map(sale => `
+          <div class="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex justify-between items-center">
+            <div>
+              <div class="font-bold text-lg text-gray-800">¥${formatCurrency(sale.totalAmount)}</div>
+              <div class="text-xs text-gray-400 mt-1">${formatDate(sale.timestamp)} ・ ${sale.totalItems}点</div>
+            </div>
+            <div class="text-right text-xs text-gray-500">
+              ${sale.items.map(item => `<div>¥${formatCurrency(item.price)} × ${item.quantity}</div>`).join('')}
+            </div>
+          </div>
+        `).join('');
+      } else {
+        els.btnShowClear.classList.add('d-none');
+        els.salesEmpty.classList.remove('d-none');
+        els.salesList.innerHTML = '';
+      }
+    }
+
+    function showClearConfirm() { els.modalClear.classList.remove('d-none'); }
+    function hideClearConfirm() { els.modalClear.classList.add('d-none'); }
+    function clearSales() {
+      salesData = [];
+      localStorage.removeItem('simple_register_sales');
+      hideClearConfirm();
+      updateSalesView();
+    }
+
+    // 起動時の実行
+    init();
+  </script>
+</body>
+</html>
